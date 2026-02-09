@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+
+{% block title %}Edit Profile{% endblock %}
+
+{% block content %}
+<h2>Edit Your Profile</h2>
+<form method="post">
+    {% csrf_token %}
+
+    <h3>Basic Info</h3>
+    {{ profile_form.as_p }}
+
+    <hr>
+    <h3>Experience</h3>
+    {{ experience_formset.management_form }}
+    {% for form in experience_formset %}
+        <div class="formset-item border p-3 mb-3">
+            {{ form.id }} {# Important for formset #}
+             <h5>Experience Entry</h5>
+             {{ form.as_p }}
+             {% if form.instance.pk %}
+                 {{ form.DELETE.label_tag }} {{ form.DELETE }}
+             {% endif %}
+        </div>
+    {% endfor %}
+
+    <hr>
+    <h3>Education</h3>
+    {{ education_formset.management_form }}
+     {% for form in education_formset %}
+        <div class="formset-item border p-3 mb-3">
+             {{ form.id }}
+             <h5>Education Entry</h5>
+             {{ form.as_p }}
+              {% if form.instance.pk %}
+                 {{ form.DELETE.label_tag }} {{ form.DELETE }}
+             {% endif %}
+        </div>
+    {% endfor %}
+
+     <hr>
+    <h3>Skills</h3>
+    {{ skill_formset.management_form }}
+     {% for form in skill_formset %}
+        <div class="formset-item border p-2 mb-2 d-inline-block">
+             {{ form.id }}
+             {{ form.name }}
+              {% if form.instance.pk %}
+                 {{ form.DELETE }} <label for="{{ form.DELETE.id_for_label }}">Delete?</label>
+             {% endif %}
+        </div>
+    {% endfor %}
+
+    <hr>
+    <h3>Certifications</h3>
+    {{ certification_formset.management_form }}
+    {% for form in certification_formset %}
+        <div class="formset-item border p-2 mb-2 d-inline-block">
+            {{ form.id }}
+            {{ form.name }}
+            {% if form.instance.pk %}
+                {{ form.DELETE }} <label for="{{ form.DELETE.id_for_label }}">Delete?</label>
+            {% endif %}
+        </div>
+    {% endfor %}
+
+
+    <hr>
+    <button type="submit" class="btn btn-primary">Save Changes</button>
+    <a href="{% url 'profile' %}" class="btn btn-secondary">Cancel</a>
+</form>
+
+{# Basic JS needed here to handle adding new formset forms dynamically #}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // You can add similar JS as you have for other formsets to dynamically add new forms
+    });
+</script>
+{% endblock %}

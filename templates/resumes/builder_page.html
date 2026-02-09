@@ -1,0 +1,701 @@
+{% extends 'base.html' %} {# Extends the base template #}
+{% load static %} {# Load static if you use static files later #}
+
+{% block title %}Resume Builder{% endblock %}
+
+{% block extra_head %}
+    {# --- CSS/JS Libraries needed in the head --- #}
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.8/css/intlTelInput.min.css">
+    {# Load jQuery before IntlTelInput JS if needed, but IntlTelInput likely doesn't require it #}
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.8/js/intlTelInput.min.js"></script>
+    {# SortableJS for Drag/Drop - uncomment if you implement #}
+    {# <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script> #}
+
+    {# --- Styles specific to this builder page --- #}
+    <style>
+        /* Paste the ENTIRE <style> block from your HTML code here */
+        body {
+            background-color: #f8f9fa;
+            padding-left: 250px; /* Account for fixed sidebar */
+            padding-top: 0; /* Override base.html padding if navbar removed/different */
+        }
+        .sidebar {
+            background-color: #0056b3;
+            color: white;
+            padding: 20px;
+            height: 100vh;
+            position: fixed;
+            width: 250px;
+            top: 0;
+            left: 0;
+            overflow-y: auto;
+             z-index: 1031; /* Ensure above default Bootstrap modals etc. */
+        }
+        .sidebar h2 { font-size: 22px; margin-bottom: 20px; text-align: center; }
+        .sidebar ul { list-style: none; padding: 0; margin: 0;}
+        .sidebar ul li { padding: 10px 15px; margin: 5px 0; cursor: pointer; line-height: 1.5; border-radius: 5px; transition: background-color 0.2s ease; }
+        .sidebar ul li:hover, .sidebar ul li.active { background-color: #004494; }
+        .sidebar .nav-link-group { /* Group related links */ margin-bottom: 15px; }
+        .sidebar .nav-link-group a { color: white; text-decoration: none; display: block; padding: 8px 15px; border-radius: 5px; transition: background-color 0.2s ease; }
+         .sidebar .nav-link-group a:hover { background-color: #004494; }
+        .sidebar .logout-link { position: absolute; bottom: 15px; left: 15px; right: 15px; text-align: center; }
+        .sidebar .logout-link button { width: 100%; }
+
+        .content {
+            padding: 30px;
+            width: 100%; /* Ensures content uses space outside sidebar */
+            margin-top: 0; /* Adjust if base.html has fixed navbar */
+        }
+        .section { background-color: #ffffff; padding: 30px; border-radius: 8px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .form-group { margin-bottom: 1rem; }
+        label { font-weight: 500; margin-bottom: .3rem; display: block; }
+        .profile-pic { width: 150px; height: 150px; border-radius: 50%; object-fit: cover; display: block; margin: 0 auto 15px auto; border: 3px solid #eee; }
+        .hidden { display: none; }
+
+        /* Experience Container */
+        .experience-container { text-align: center; background-color: #eef2f7; padding: 40px; border-radius: 10px; margin: auto; margin-bottom: 20px; }
+        .experience-container h2 { font-weight: bold; }
+        .btn-group { display: flex; justify-content: center; margin-top: 20px; }
+        .btn-experience { padding: 10px 20px; font-size: 16px; font-weight: bold; border-radius: 8px; border: 1px solid #ccc; background-color: white; transition: all 0.3s ease; margin: 0 10px; }
+        .btn-experience:hover { background-color: #f0f0f0; border-color: #aaa; }
+
+        /* Formset item styling */
+        .formset-item { background-color: #f8f9fa; border: 1px solid #e9ecef; padding: 15px; margin-bottom: 15px; border-radius: 5px; position: relative; }
+        .formset-item h5 { margin-bottom: 1rem; font-size: 1.1rem; color: #495057; }
+        .formset-delete-button { position: absolute; top: 10px; right: 10px; background: none; border: none; color: #dc3545; font-size: 1.2rem; cursor: pointer; padding: 0; line-height: 1; }
+        .formset-delete-button:hover { color: #a71d2a; }
+        .formset-item.marked-for-delete { opacity: 0.6; border-left: 3px solid #dc3545; }
+        .formset-item input[type="checkbox"][name$="-DELETE"] { display: none; }
+
+        /* Skills styling */
+        #skills-container { margin-top: 10px; }
+        .skill-item { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; background: #f8f9fa; padding: 10px; border-radius: 5px; border: 1px solid #e9ecef; }
+        .drag-handle { cursor: grab; color: #adb5bd; padding: 0 5px; }
+        .skill-input { /* class applied via JS to the name input */ }
+        .delete-btn { background: none; border: none; cursor: pointer; font-size: 1rem; color: #dc3545; padding: 5px; }
+        .delete-btn:hover { color: #a71d2a; }
+        .add-skill-btn { margin-top: 15px; }
+
+.certification-entry {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.certification-input {
+    margin-right: 10px;
+}
+
+.delete-btn {
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 1.2em;
+    color: #dc3545;
+}
+
+.delete-btn:hover {
+    color: #a71d2a;
+}
+
+        /* Summary Section */
+        .summary-container { }
+        .summary-texts { border-left: 2px solid #eee; padding-left: 20px; max-height: 300px; overflow-y: auto; }
+        .summary-texts p { cursor: pointer; background: #eee; padding: 8px 12px; border-radius: 5px; margin-bottom: 5px; font-size: 0.95rem; text-align: left; width: 100%; }
+        .summary-texts p:hover { background: #ddd; }
+
+        /* Main Save Button */
+        .main-save-button-container { margin-top: 30px; padding-top: 20px; border-top: 1px solid #dee2e6; text-align: right; }
+
+        /* Certifications / References */
+        .certification-entry, .reference-entry { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; background: #f8f9fa; padding: 10px; border-radius: 5px; border: 1px solid #e9ecef; }
+        .certification-input, .reference-entry input, .reference-entry select, .reference-entry textarea { /* Ensure form-control applied */ }
+
+        /* Form Error Styling */
+        .invalid-feedback { display: block; color: #dc3545; font-size: 0.875em; margin-top: .25rem; }
+        .alert-danger ul { margin-bottom: 0; padding-left: 1.5rem; }
+        input.is-invalid, select.is-invalid, textarea.is-invalid { border-color: #dc3545 !important; } /* Highlight invalid fields */
+
+        /* Intl Tel Input specific styling adjustments if needed */
+        .iti { width: 100%; } /* Make phone input take full width */
+    </style>
+{% endblock %}
+
+{% block content %}
+{# --- This block contains the ENTIRE builder layout --- #}
+
+    {# --- SIDEBAR --- #}
+    <div class="sidebar">
+        <h2>Resume Builder</h2>
+        {# Main sections linked to JS #}
+        <ul class="nav flex-column">
+            <li id="nav-contact" onclick="loadSection('contact', this)" class="active"><i class="fas fa-user fa-fw me-2"></i>Contact</li>
+            <li id="nav-experience" onclick="loadSection('experience', this)"><i class="fas fa-briefcase fa-fw me-2"></i>Experience</li>
+            <li id="nav-education" onclick="loadSection('education', this)"><i class="fas fa-graduation-cap fa-fw me-2"></i>Education</li>
+            <li id="nav-skills" onclick="loadSection('skills', this)"><i class="fas fa-lightbulb fa-fw me-2"></i>Skills</li>
+            <li id="nav-certifications" onclick="loadSection('certifications', this)"><i class="fas fa-certificate fa-fw me-2"></i>Certifications</li>
+            <li id="nav-summary" onclick="loadSection('summary', this)"><i class="fas fa-file-alt fa-fw me-2"></i>Summary</li>
+            <li id="nav-references" onclick="loadSection('references', this)"><i class="fas fa-users fa-fw me-2"></i>References</li>
+        </ul>
+        <hr style="border-top: 1px solid rgba(255,255,255,0.3);">
+         {# Other Action Links #}
+         <div class="nav-link-group">
+             <a href="{% url 'resume_preview' %}"><i class="fas fa-eye fa-fw me-2"></i>Preview Resume</a>
+             <a href="{% url 'analyze_job' %}"><i class="fas fa-search fa-fw me-2"></i>Analyze Job Desc</a>
+             {% if user.is_superuser %}
+             <a href="{% url 'admin:index' %}"><i class="fas fa-cog fa-fw me-2"></i>Admin</a>
+             {% endif %}
+         </div>
+
+        {# Logout link at the bottom of the sidebar #}
+        <div class="logout-link">
+             <form method="post" action="{% url 'logout' %}">
+                 {% csrf_token %}
+                 <button type="submit" class="btn btn-sm btn-outline-light">Logout</button>
+             </form>
+        </div>
+    </div>
+
+    {# --- MAIN CONTENT AREA --- #}
+    <div class="content">
+        {# Display messages if any #}
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+
+        {# Display form errors if form submission failed #}
+         {% if profile_form.non_field_errors or experience_formset.non_form_errors or education_formset.non_form_errors or skill_formset.non_form_errors %}
+             <div class="alert alert-danger">
+                 <strong>Please correct the errors below:</strong>
+                 <ul>
+                     {% if profile_form.non_field_errors %}{% for error in profile_form.non_field_errors %}<li>Profile: {{ error|striptags }}</li>{% endfor %}{% endif %}
+                     {% if experience_formset.non_form_errors %}{% for error in experience_formset.non_form_errors %}<li>Experience: {{ error|striptags }}</li>{% endfor %}{% endif %}
+                     {% if education_formset.non_form_errors %}{% for error in education_formset.non_form_errors %}<li>Education: {{ error|striptags }}</li>{% endfor %}{% endif %}
+                     {% if skill_formset.non_form_errors %}{% for error in skill_formset.non_form_errors %}<li>Skills: {{ error|striptags }}</li>{% endfor %}{% endif %}
+                      {# Add other formset non-form errors #}
+                  </ul>
+              </div>
+          {% endif %}
+
+        {# --- WRAP ALL SECTIONS IN ONE FORM --- #}
+        <form method="post" enctype="multipart/form-data" id="resumeBuilderForm">
+             {% csrf_token %}
+             {# --- Include Management Forms for ALL formsets --- #}
+             {{ experience_formset.management_form }}
+             {{ education_formset.management_form }}
+             {{ skill_formset.management_form }}
+             {# {{ certification_formset.management_form }} #}
+             {# {{ reference_formset.management_form }} #}
+
+
+            {# --- Contact Section --- #}
+            <div id="contact" class="section"> {# Start with contact visible (no 'hidden' class) #}
+                <h2>Contact Information</h2>
+                 {# Profile Picture Upload Placeholder - Requires ImageField in UserProfile model #}
+
+                {# Render UserProfileForm fields #}
+                <div class="row">
+                    <div class="col-md-6 form-group">
+                        <label for="{{ profile_form.full_name.id_for_label }}">Full Name</label>
+                        {{ profile_form.full_name }} {# Render widget #}
+                        {% if profile_form.full_name.errors %}<div class="invalid-feedback">{{ profile_form.full_name.errors|striptags }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6 form-group">
+                        <label for="{{ profile_form.email.id_for_label }}">Email</label>
+                        {{ profile_form.email }}
+                        {% if profile_form.email.errors %}<div class="invalid-feedback">{{ profile_form.email.errors|striptags }}</div>{% endif %}
+                    </div>
+                    <div class="col-md-6 form-group">
+                        <label for="{{ profile_form.phone.id_for_label }}">Phone</label>
+                        {{ profile_form.phone }} {# JS will initialize intl-tel-input on this #}
+                        {% if profile_form.phone.errors %}<div class="invalid-feedback">{{ profile_form.phone.errors|striptags }}</div>{% endif %}
+                    </div>
+                     <div class="col-md-6 form-group">
+                        <label for="{{ profile_form.linkedin_url.id_for_label }}">LinkedIn URL</label>
+                        {{ profile_form.linkedin_url }}
+                         {% if profile_form.linkedin_url.errors %}<div class="invalid-feedback">{{ profile_form.linkedin_url.errors|striptags }}</div>{% endif %}
+                    </div>
+                </div>
+                {# Add Address fields if they are in your UserProfile model/form #}
+            </div>
+
+            {# --- Experience Section --- #}
+            <div id="experience" class="section hidden">
+                <h2>Experience</h2>
+                 {# Optional Yes/No Intro #}
+                 <div class="experience-container">
+                    <h2>Would you like to add Work Experience?</h2>
+                    <p>Include duties performed during jobs, internships, relevant activities, or hobbies.</p>
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-outline-primary btn-experience" onclick="toggleExperienceForm(true)">Yes, Add Experience</button>
+                        <button type="button" class="btn btn-outline-secondary btn-experience" onclick="toggleExperienceForm(false); loadSection('education', document.getElementById('nav-education'));">No, Skip to Education</button>
+                    </div>
+                </div>
+                {# Container for the actual forms #}
+                <div id="experience-details" class="hidden">
+                     <h5>Your Work Experience</h5>
+                     <div id="experience-form-list">
+                         {% for form in experience_formset %}
+                            <div class="formset-item experience-form {% if form.errors %}border-danger{% endif %}" id="experience-{{ forloop.counter0 }}">
+                                {% if experience_formset.can_delete and form.instance.pk %} {# Only show delete for existing saved forms #}
+                                <input type="checkbox" name="{{ form.DELETE.html_name }}" id="{{ form.DELETE.id_for_label }}" class="d-none">
+                                <button type="button" class="formset-delete-button" title="Mark for deletion" onclick="toggleDeleteForm(this, '{{ form.DELETE.id_for_label }}')">×</button>
+                                {% endif %}
+                                {{ form.id }} {# Hidden ID field #}
+                                <div class="row g-3"> {# Increased gutter #}
+                                    <div class="col-md-6 form-group">
+                                         <label for="{{ form.job_title.id_for_label }}">Job Title</label>
+                                         {{ form.job_title }}
+                                         {% if form.job_title.errors %}<div class="invalid-feedback">{{ form.job_title.errors|striptags }}</div>{% endif %}
+                                     </div>
+                                    <div class="col-md-6 form-group">
+                                        <label for="{{ form.company.id_for_label }}">Company</label>
+                                        {{ form.company }}
+                                        {% if form.company.errors %}<div class="invalid-feedback">{{ form.company.errors|striptags }}</div>{% endif %}
+                                    </div>
+                                    <div class="col-md-6 form-group">
+                                        <label for="{{ form.start_date.id_for_label }}">Start Date</label>
+                                        {{ form.start_date }}
+                                         {% if form.start_date.errors %}<div class="invalid-feedback">{{ form.start_date.errors|striptags }}</div>{% endif %}
+                                     </div>
+                                    <div class="col-md-6 form-group">
+                                         <label for="{{ form.end_date.id_for_label }}">End Date (Leave blank if current)</label>
+                                         {{ form.end_date }}
+                                         {% if form.end_date.errors %}<div class="invalid-feedback">{{ form.end_date.errors|striptags }}</div>{% endif %}
+                                     </div>
+                                    <div class="col-12 form-group">
+                                        <label for="{{ form.description.id_for_label }}">Description (Achievements/Responsibilities)</label>
+                                        {{ form.description }}
+                                        {% if form.description.errors %}<div class="invalid-feedback">{{ form.description.errors|striptags }}</div>{% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                         {% endfor %}
+                     </div>
+                     <button type="button" class="btn btn-outline-primary add-formset-row mt-2" data-prefix="experience"><i class="fas fa-plus me-1"></i> Add Another Experience</button>
+                 </div>
+            </div>
+
+
+             {# --- Education Section --- #}
+            <div id="education" class="section hidden">
+                <h2>Education</h2>
+                <div id="education-form-list">
+                    {% for form in education_formset %}
+                         <div class="formset-item education-form {% if form.errors %}border-danger{% endif %}" id="education-{{ forloop.counter0 }}">
+                            {% if education_formset.can_delete and form.instance.pk %}
+                            <input type="checkbox" name="{{ form.DELETE.html_name }}" id="{{ form.DELETE.id_for_label }}" class="d-none">
+                            <button type="button" class="formset-delete-button" title="Mark for deletion" onclick="toggleDeleteForm(this, '{{ form.DELETE.id_for_label }}')">×</button>
+                            {% endif %}
+                             {{ form.id }}
+                             <div class="row g-3">
+                                <div class="col-md-6 form-group">
+                                    <label for="{{ form.degree.id_for_label }}">Degree/Qualification</label>
+                                    {{ form.degree }}
+                                    {% if form.degree.errors %}<div class="invalid-feedback">{{ form.degree.errors|striptags }}</div>{% endif %}
+                                </div>
+                                <div class="col-md-6 form-group">
+                                     <label for="{{ form.institution.id_for_label }}">Institution/School</label>
+                                     {{ form.institution }}
+                                     {% if form.institution.errors %}<div class="invalid-feedback">{{ form.institution.errors|striptags }}</div>{% endif %}
+                                 </div>
+                                <div class="col-md-6 form-group">
+                                     <label for="{{ form.graduation_date.id_for_label }}">Graduation Date</label>
+                                     {{ form.graduation_date }}
+                                     {% if form.graduation_date.errors %}<div class="invalid-feedback">{{ form.graduation_date.errors|striptags }}</div>{% endif %}
+                                 </div>
+                                <div class="col-12 form-group"> {# Changed to col-12 for details #}
+                                    <label for="{{ form.details.id_for_label }}">Details (Optional: GPA, Honors, etc.)</label>
+                                     {{ form.details }}
+                                     {% if form.details.errors %}<div class="invalid-feedback">{{ form.details.errors|striptags }}</div>{% endif %}
+                                 </div>
+                             </div>
+                         </div>
+                    {% endfor %}
+                </div>
+                 <button type="button" class="btn btn-outline-primary add-formset-row mt-2" data-prefix="education"><i class="fas fa-plus me-1"></i> Add Another Education</button>
+            </div>
+
+
+            {# --- Skills Section --- #}
+            <div id="skills" class="section hidden">
+                <h2>Skills</h2>
+                <p>List your relevant technical and soft skills.</p>
+                <div id="skills-container">
+                    {% for form in skill_formset %}
+                         <div class="skill-item formset-item {% if form.errors %}border-danger{% endif %}" id="skill-{{ forloop.counter0 }}">
+                             {# <span class="drag-handle">☰</span> #}
+                             {{ form.id }}
+                             {# Render the name field with placeholder #}
+                             {{ form.name }}
+                             {% if form.name.errors %}<div class="invalid-feedback d-inline-block ms-2">{{ form.name.errors|striptags }}</div>{% endif %}
+
+                             {% if form.instance.pk and skill_formset.can_delete %}
+                             <input type="checkbox" name="{{ form.DELETE.html_name }}" id="{{ form.DELETE.id_for_label }}" class="d-none">
+                             <button type="button" class="delete-btn ms-auto" title="Mark for deletion" onclick="toggleDeleteSkill(this, '{{ form.DELETE.id_for_label }}')">🗑️</button>
+                             {% else %}
+                              {# Delete button for newly added forms (handled purely by JS remove) #}
+                              <button type="button" class="delete-btn ms-auto" title="Remove skill" onclick="removeNewSkill(this)">🗑️</button>
+                             {% endif %}
+                         </div>
+                     {% endfor %}
+                </div>
+                <button type="button" class="btn btn-outline-primary add-skill-btn mt-3" data-prefix="skill"><i class="fas fa-plus me-1"></i> Add Another Skill</button>
+            </div>
+
+
+             {# --- Certifications Section (STATIC EXAMPLE) --- #}
+             <div id="certifications" class="section">
+    <h2>Certifications</h2>
+    <div id="certifications-container">
+        {{ certification_formset.management_form }}
+        {% for form in certification_formset %}
+        <div class="certification-entry form-row">
+            {{ form.id }}
+            <div class="col-10">
+                {{ form.name }}
+            </div>
+            <div class="col-2">
+                {% if form.instance.pk %}
+                    {{ form.DELETE }}
+                    <label for="{{ form.DELETE.id_for_label }}" class="delete-btn ms-auto">🗑️</label>
+                {% else %}
+                    <button type="button" class="delete-btn ms-auto" onclick="removeCertification(this)">🗑️</button>
+                {% endif %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    <button type="button" class="btn btn-outline-primary add-skill-btn mt-3" onclick="addCertification()">
+        <i class="fas fa-plus me-1"></i> Add Certification
+    </button>
+</div>
+            
+
+            {# --- Summary Section --- #}
+            <div id="summary" class="section hidden">
+                <h2>Summary</h2>
+                <p>Write a brief professional summary or objective.</p>
+                <div class="summary-container row">
+                    <div class="col-lg-7 form-group"> {# Use lg for wider screens #}
+                        <label for="{{ profile_form.summary.id_for_label }}">Your Summary</label>
+                         {{ profile_form.summary }}
+                         {% if profile_form.summary.errors %}<div class="invalid-feedback">{{ profile_form.summary.errors|striptags }}</div>{% endif %}
+                     </div>
+                     <div class="col-lg-5">
+                        <label>Example Summaries (Click to use)</label>
+                        <div class="summary-texts">
+                            <p onclick="setSummary(this)">Results-oriented Python Developer with 5+ years of experience in Django and REST APIs, seeking a challenging role in a dynamic tech environment.</p>
+                            <p onclick="setSummary(this)">Detail-oriented Data Analyst proficient in SQL, Python (Pandas, NumPy), and data visualization tools (Tableau), aiming to leverage analytical skills to drive business insights.</p>
+                            <p onclick="setSummary(this)">Motivated recent Computer Science graduate with foundational knowledge in software development and a passion for learning new technologies.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+             {# --- References Section (STATIC EXAMPLE) --- #}
+            <div id="references" class="section hidden">
+                <h2>References</h2>
+                <p>Provide references if requested. (Note: This section is currently static and won't be saved.)</p>
+                <div id="references-container">
+                    <div class="reference-entry">
+                        <div class="row g-3">
+                             <div class="col-md-6 form-group"><label>Reference Name</label><input type="text" class="form-control" name="reference_name_static"></div>
+                             <div class="col-md-6 form-group"><label>Position</label><input type="text" class="form-control" name="reference_position_static"></div>
+                             <div class="col-md-6 form-group"><label>Company</label><input type="text" class="form-control" name="reference_company_static"></div>
+                             <div class="col-md-6 form-group"><label>Email</label><input type="email" class="form-control" name="reference_email_static"></div>
+                             <div class="col-md-6 form-group"><label>Phone</label><input type="tel" class="form-control" name="reference_phone_static"></div>
+                        </div>
+                         <button type="button" class="delete-btn" style="position: absolute; top: 10px; right: 10px;" onclick="removeReference(this)">🗑️</button>
+                     </div>
+                </div>
+                 <button type="button" class="btn btn-outline-primary add-skill-btn mt-3" onclick="addReference()"><i class="fas fa-plus me-1"></i> Add Reference</button>
+            </div>
+
+
+             {# --- Hidden Templates for JS Cloning --- #}
+             <div id="empty-experience-form" class="d-none">
+                  <div class="formset-item experience-form" id="experience-__prefix__">
+                      <button type="button" class="formset-delete-button" title="Remove this entry" onclick="removeNewForm(this)">×</button>
+                      {{ experience_formset.empty_form.id }}
+                      <div class="row g-3">
+                        <div class="col-md-6 form-group">
+                            <label for="{{ experience_formset.empty_form.job_title.id_for_label }}">Job Title</label>
+                             {{ experience_formset.empty_form.job_title }}
+                        </div>
+                        <div class="col-md-6 form-group">
+                             <label for="{{ experience_formset.empty_form.company.id_for_label }}">Company</label>
+                             {{ experience_formset.empty_form.company }}
+                         </div>
+                         <div class="col-md-6 form-group">
+                            <label for="{{ experience_formset.empty_form.start_date.id_for_label }}">Start Date</label>
+                            {{ experience_formset.empty_form.start_date }}
+                        </div>
+                        <div class="col-md-6 form-group">
+                             <label for="{{ experience_formset.empty_form.end_date.id_for_label }}">End Date</label>
+                             {{ experience_formset.empty_form.end_date }}
+                         </div>
+                        <div class="col-12 form-group">
+                             <label for="{{ experience_formset.empty_form.description.id_for_label }}">Description</label>
+                            {{ experience_formset.empty_form.description }}
+                        </div>
+                      </div>
+                 </div>
+             </div>
+             <div id="empty-education-form" class="d-none">
+                  <div class="formset-item education-form" id="education-__prefix__">
+                     <button type="button" class="formset-delete-button" title="Remove this entry" onclick="removeNewForm(this)">×</button>
+                     {{ education_formset.empty_form.id }}
+                     <div class="row g-3">
+                        <div class="col-md-6 form-group">
+                            <label for="{{ education_formset.empty_form.degree.id_for_label }}">Degree/Qualification</label>
+                            {{ education_formset.empty_form.degree }}
+                        </div>
+                        <div class="col-md-6 form-group">
+                             <label for="{{ education_formset.empty_form.institution.id_for_label }}">Institution/School</label>
+                             {{ education_formset.empty_form.institution }}
+                         </div>
+                        <div class="col-md-6 form-group">
+                             <label for="{{ education_formset.empty_form.graduation_date.id_for_label }}">Graduation Date</label>
+                             {{ education_formset.empty_form.graduation_date }}
+                         </div>
+                        <div class="col-12 form-group">
+                             <label for="{{ education_formset.empty_form.details.id_for_label }}">Details</label>
+                             {{ education_formset.empty_form.details }}
+                         </div>
+                     </div>
+                 </div>
+             </div>
+             <div id="empty-skill-form" class="d-none">
+                  <div class="skill-item formset-item" id="skill-__prefix__">
+                    {# <span class="drag-handle">☰</span> #}
+                    {{ skill_formset.empty_form.id }}
+                    {{ skill_formset.empty_form.name }} {# This renders the input #}
+                    <button type="button" class="delete-btn ms-auto" title="Remove skill" onclick="removeNewSkill(this)">🗑️</button>
+                </div>
+             </div>
+             {# Add empty templates for other formsets if created #}
+
+
+            {# --- MAIN SAVE BUTTON --- #}
+            <div class="main-save-button-container">
+                 <a href="{% url 'resume_preview' %}" class="btn btn-outline-secondary me-2"><i class="fas fa-eye me-1"></i> Preview Resume</a>
+                <button type="submit" class="btn btn-success btn-lg"><i class="fas fa-save me-1"></i> Save All Changes</button>
+            </div>
+
+        </form> {# --- END OF MAIN FORM --- #}
+
+    </div> {# --- END OF content --- #}
+{% endblock %}
+
+
+{% block extra_js %}
+    {# --- JAVASCRIPT for builder page --- #}
+    <script>
+        // Initialize phone input
+        const phoneInputElement = document.querySelector("#{{ profile_form.phone.id_for_label }}");
+        let itiPhoneInstance = null;
+        if (phoneInputElement) {
+             itiPhoneInstance = window.intlTelInput(phoneInputElement, {
+                initialCountry: "in",
+                preferredCountries: ["us", "gb", "in"],
+                utilsScript: "https://cdnjs.cloudflare.com/ajax/libs/intl-tel-input/17.0.8/js/utils.js", // Recommended for validation/formatting
+                separateDialCode: true // Or false based on preference
+            });
+        }
+
+        // --- Section Loading / Sidebar Active State ---
+        function loadSection(sectionId, clickedLi) {
+            document.querySelectorAll('.content .section').forEach(section => section.classList.add('hidden'));
+            const targetSection = document.getElementById(sectionId);
+            if (targetSection) targetSection.classList.remove('hidden');
+
+            document.querySelectorAll('.sidebar ul li').forEach(li => li.classList.remove('active'));
+            if (clickedLi) { clickedLi.classList.add('active'); }
+            else { const activeLi = document.getElementById(`nav-${sectionId}`); if (activeLi) activeLi.classList.add('active'); }
+
+            // Reset experience section view
+            if (sectionId === 'experience') {
+                 const experienceDetails = document.getElementById('experience-details');
+                 const experienceIntro = document.querySelector('#experience .experience-container');
+                 // Check if there are existing entries. If yes, maybe skip intro?
+                 const existingExpForms = document.querySelectorAll('#experience-form-list .formset-item');
+                 if (existingExpForms.length > 0) {
+                      if(experienceDetails) experienceDetails.classList.remove('hidden');
+                      if(experienceIntro) experienceIntro.classList.add('hidden');
+                 } else {
+                     if(experienceIntro) experienceIntro.classList.remove('hidden');
+                     if(experienceDetails) experienceDetails.classList.add('hidden');
+                 }
+            }
+        }
+
+        // --- Experience Yes/No Toggle ---
+        function toggleExperienceForm(showForm) {
+            const experienceDetails = document.getElementById('experience-details');
+            const experienceIntro = document.querySelector('#experience .experience-container');
+            if (showForm) {
+                if(experienceDetails) experienceDetails.classList.remove('hidden');
+                if(experienceIntro) experienceIntro.classList.add('hidden');
+                // If adding first experience, maybe add one form automatically
+                if (document.querySelectorAll('#experience-form-list .formset-item').length === 0) {
+                    addFormsetRow('experience');
+                }
+            } else {
+                 // If user clicks No, just hide details and intro, proceed to next section
+                 if(experienceDetails) experienceDetails.classList.add('hidden');
+                 if(experienceIntro) experienceIntro.classList.add('hidden');
+                 // Optionally auto-navigate
+                 // loadSection('education', document.getElementById('nav-education'));
+            }
+        }
+
+        // --- Profile Picture Preview ---
+        function previewProfilePic(inputElement) { /* Your existing preview JS */ }
+
+        // --- Formset Add/Delete Logic ---
+        function addFormsetRow(prefix) {
+            const formList = document.getElementById(`${prefix}-form-list`);
+            const totalFormsInput = document.getElementById(`id_${prefix}-TOTAL_FORMS`);
+            const emptyFormTemplateContainer = document.getElementById(`empty-${prefix}-form`);
+
+            if (!formList || !totalFormsInput || !emptyFormTemplateContainer || !emptyFormTemplateContainer.innerHTML) {
+                console.error(`Formset elements missing for prefix: ${prefix}`);
+                return;
+            }
+            const emptyFormHtml = emptyFormTemplateContainer.innerHTML;
+            let currentFormCount = parseInt(totalFormsInput.value, 10);
+            const newFormHtml = emptyFormHtml.replace(/__prefix__/g, currentFormCount);
+
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = newFormHtml;
+            const newFormElement = tempDiv.firstElementChild;
+            formList.appendChild(newFormElement);
+            totalFormsInput.value = currentFormCount + 1;
+
+            // Apply Bootstrap classes to new row's elements
+             newFormElement.querySelectorAll('input:not([type=hidden]):not([type=checkbox]), textarea, select').forEach(el => {
+                el.classList.add('form-control');
+                if (el.tagName === 'SELECT' || el.type === 'date') el.classList.add('form-select');
+                if (prefix === 'skill' && el.getAttribute('name')?.includes('-name')) { // Target skill name input
+                    el.classList.add('skill-input', 'form-control-sm'); // Add specific skill classes
+                    el.setAttribute('placeholder', 'Enter Skill'); // Set placeholder dynamically
+                }
+             });
+             // Initialize date pickers or other JS widgets on newFormElement if necessary
+        }
+
+        document.querySelectorAll('.add-formset-row').forEach(button => {
+            button.addEventListener('click', function() { addFormsetRow(this.dataset.prefix); });
+        });
+
+        function toggleDeleteForm(buttonElement, deleteCheckboxId) {
+            const deleteCheckbox = document.getElementById(deleteCheckboxId);
+            const formsetItem = buttonElement.closest('.formset-item');
+            if (deleteCheckbox && formsetItem) {
+                deleteCheckbox.checked = !deleteCheckbox.checked;
+                formsetItem.classList.toggle('marked-for-delete', deleteCheckbox.checked);
+            }
+        }
+        function removeNewForm(buttonElement) {
+             const formsetItem = buttonElement.closest('.formset-item');
+             if (formsetItem) {
+                 formsetItem.remove();
+                 // Note: TOTAL_FORMS count is not decremented here, Django handles gaps on submit
+             }
+        }
+        function toggleDeleteSkill(buttonElement, deleteCheckboxId) { toggleDeleteForm(buttonElement, deleteCheckboxId); } // Same logic
+        function removeNewSkill(buttonElement) { removeNewForm(buttonElement); } // Same logic
+
+// Add new certification field
+function addCertification() {
+    const totalForms = document.getElementById('id_certification-TOTAL_FORMS');
+    const currentCount = parseInt(totalForms.value);
+    const container = document.getElementById('certifications-container');
+    
+    // Create new form HTML (matches Django's formset structure)
+    const newForm = document.createElement('div');
+    newForm.className = 'certification-entry form-row';
+    newForm.innerHTML = `
+        <div class="col-10">
+            <input type="text" name="certification-${currentCount}-name" 
+                   class="form-control certification-input" 
+                   placeholder="Certification Name" 
+                   id="id_certification-${currentCount}-name">
+        </div>
+        <div class="col-2">
+            <button type="button" class="delete-btn ms-auto" onclick="removeCertification(this)">🗑️</button>
+        </div>
+        <input type="hidden" name="certification-${currentCount}-id" id="id_certification-${currentCount}-id">
+    `;
+    
+    container.appendChild(newForm);
+    totalForms.value = currentCount + 1;
+}
+
+// Remove certification field
+function removeCertification(button) {
+    const entry = button.closest('.certification-entry');
+    entry.remove();
+    
+    // Update the TOTAL_FORMS count if needed
+    const totalForms = document.getElementById('id_certification-TOTAL_FORMS');
+    totalForms.value = parseInt(totalForms.value) - 1;
+}
+
+        // --- Summary Section ---
+        function setSummary(element) {
+            const summaryTextarea = document.getElementById("{{ profile_form.summary.id_for_label }}");
+            if (summaryTextarea) summaryTextarea.value = element.innerText;
+        }
+
+        // --- Static Add/Remove ---
+        function addCertification() { /* Your existing static JS */ }
+        function removeCertification(button) { /* Your existing static JS */ }
+        function addReference() { /* Your existing static JS */ }
+        function removeReference(button) { /* Your existing static JS */ }
+
+        // --- Initial Page Load Setup ---
+        document.addEventListener('DOMContentLoaded', function() {
+            loadSection('contact', document.getElementById('nav-contact')); // Start on contact tab
+
+            // Apply Bootstrap classes to all form fields loaded initially from Django
+             document.querySelectorAll('#resumeBuilderForm input:not([type=hidden]):not([type=checkbox]), #resumeBuilderForm textarea, #resumeBuilderForm select').forEach(el => {
+                el.classList.add('form-control');
+                if (el.tagName === 'SELECT' || el.type === 'date') el.classList.add('form-select');
+                 if (el.closest('.skill-item') && el.getAttribute('name')?.includes('-name')) {
+                     el.classList.add('skill-input', 'form-control-sm');
+                     // Set placeholder if needed
+                     if (!el.value) el.setAttribute('placeholder', 'Enter Skill');
+                 }
+             });
+
+            // Apply visual style to initially checked delete boxes
+             document.querySelectorAll('.formset-item input[type="checkbox"][name$="-DELETE"]:checked').forEach(checkbox => {
+                const formsetItem = checkbox.closest('.formset-item');
+                if(formsetItem) formsetItem.classList.add('marked-for-delete');
+             });
+
+             // Add is-invalid class to fields with errors (based on Django's default error rendering)
+             document.querySelectorAll('.invalid-feedback').forEach(errorElement => {
+                // Find the sibling input/select/textarea
+                const inputElement = errorElement.previousElementSibling;
+                if(inputElement && (inputElement.tagName === 'INPUT' || inputElement.tagName === 'TEXTAREA' || inputElement.tagName === 'SELECT')) {
+                    inputElement.classList.add('is-invalid');
+                }
+                 // Or find based on ID if structure differs
+             });
+
+             // Initialize Drag & Drop if needed
+             /* Your SortableJS init code */
+        });
+    </script>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends 'base.html' %}
+
+{% block title %}Your Profile{% endblock %}
+
+{% block content %}
+<h2>{{ profile.full_name|default:user.username }}'s Profile</h2>
+<a href="{% url 'profile_edit' %}" class="btn btn-secondary btn-sm mb-3">Edit Profile</a>
+
+{% if profile.summary %}
+<section>
+    <h3>Summary</h3>
+    <p>{{ profile.summary|linebreaksbr }}</p>
+</section>
+{% endif %}
+
+ <section>
+    <h3>Contact</h3>
+    <p>Email: {{ profile.email|default:"Not set" }}<br>
+       Phone: {{ profile.phone|default:"Not set" }}<br>
+       LinkedIn: {% if profile.linkedin_url %}<a href="{{ profile.linkedin_url }}" target="_blank">{{ profile.linkedin_url }}</a>{% else %}Not set{% endif %}
+    </p>
+</section>
+
+<section>
+    <h3>Experience</h3>
+    {% for exp in experience %}
+    <div class="mb-3 p-2 border-bottom">
+        <h5>{{ exp.job_title }} at {{ exp.company }}</h5>
+        <p class="text-muted">{{ exp.start_date|date:"M Y" }} - {{ exp.end_date|date:"M Y"|default:"Present" }}</p>
+        <p>{{ exp.description|linebreaksbr }}</p>
+    </div>
+    {% empty %}
+    <p>No experience added yet.</p>
+    {% endfor %}
+</section>
+
+ <section>
+    <h3>Education</h3>
+    {% for edu in education %}
+    <div class="mb-3 p-2 border-bottom">
+        <h5>{{ edu.degree }} - {{ edu.institution }}</h5>
+        <p class="text-muted">Graduated: {{ edu.graduation_date|date:"M Y" }}</p>
+         {% if edu.details %}<p>{{ edu.details|linebreaksbr }}</p>{% endif %}
+    </div>
+    {% empty %}
+    <p>No education added yet.</p>
+    {% endfor %}
+</section>
+
+ <section>
+    <h3>Skills</h3>
+    {% if skills %}
+        <ul class="list-inline">
+        {% for skill in skills %}
+            <li class="list-inline-item"><span class="badge bg-secondary">{{ skill.name }}</span></li>
+        {% endfor %}
+        </ul>
+    {% else %}
+        <p>No skills added yet.</p>
+    {% endif %}
+</section>
+
+<section>
+    <h3>Certifications</h3>
+    {% if certifications %}
+        <ul class="list-inline">
+        {% for cert in certifications %}
+            <li class="list-inline-item">
+                <span class="badge bg-primary">
+                    <i class="fas fa-certificate me-1"></i> {{ cert.name }}
+                </span>
+            </li>
+        {% endfor %}
+        </ul>
+    {% else %}
+        <p>No certifications added yet.</p>
+    {% endif %}
+</section>
+
+{% endblock %}

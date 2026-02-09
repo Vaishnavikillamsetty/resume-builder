@@ -1,0 +1,26 @@
+{% comment %}
+    Renders the delete button logic for a formset item.
+    Context variables expected:
+    - form: The specific form instance in the formset loop.
+    - formset: The formset instance itself.
+    - prefix: The prefix string for the formset (e.g., 'experience', 'skill').
+    - use_trash_icon (optional, boolean): If true, uses trash icon for new items, otherwise '×'. Defaults to false.
+{% endcomment %}
+
+{% if form.instance.pk and formset.can_delete %}
+    {# Existing form with delete permission #}
+    <input type="checkbox" name="{{ form.DELETE.html_name }}" id="{{ form.DELETE.id_for_label }}" class="d-none">
+    <button type="button" class="formset-delete-button" title="Mark for deletion" onclick="toggleDeleteForm(this, '{{ form.DELETE.id_for_label }}')">×</button>
+{% elif not form.instance.pk %}
+    {# Newly added form (no instance PK yet) - Always removable client-side #}
+    <button type="button"
+            class="formset-delete-button delete-btn {% if use_trash_icon %}ms-auto{% endif %}" {# Add delete-btn for consistent styling if needed #}
+            title="Remove this entry"
+            onclick="removeNewForm(this, '{{ prefix }}')">
+            {% if use_trash_icon %}
+                <i class="fas fa-trash-alt"></i>
+            {% else %}
+                ×
+            {% endif %}
+    </button>
+{% endif %}

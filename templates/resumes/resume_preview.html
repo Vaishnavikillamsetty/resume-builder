@@ -1,0 +1,227 @@
+{% extends 'base.html' %}
+
+{% block title %}Resume Preview - {{ profile.full_name|default:user.username }}{% endblock %}
+
+{% block extra_head %}
+<style>
+    /* Styles specific to the resume preview */
+    .resume-preview-container {
+        background-color: #fff;
+        padding: 40px;
+        margin: 20px auto;
+        max-width: 800px; /* Typical resume width */
+        border: 1px solid #ccc;
+        box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        font-family: 'Times New Roman', Times, serif; /* Common resume font */
+        color: #333;
+    }
+    .resume-header h1 {
+        font-size: 28px;
+        margin-bottom: 5px;
+        text-align: center;
+        color: #000;
+    }
+    .resume-header .contact-info {
+        text-align: center;
+        margin-bottom: 20px;
+        font-size: 14px;
+        border-bottom: 1px solid #eee;
+        padding-bottom: 10px;
+    }
+    .resume-header .contact-info span {
+        margin: 0 10px;
+    }
+    .resume-header .contact-info a {
+        color: #0056b3;
+        text-decoration: none;
+    }
+     .resume-header .contact-info a:hover {
+         text-decoration: underline;
+     }
+
+    .resume-section {
+        margin-bottom: 25px;
+    }
+    .resume-section h2 {
+        font-size: 18px;
+        font-weight: bold;
+        border-bottom: 1px solid #333;
+        padding-bottom: 5px;
+        margin-bottom: 10px;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+    }
+    .resume-entry {
+        margin-bottom: 15px;
+    }
+    .resume-entry h3 { /* Job Title / Degree */
+        font-size: 16px;
+        font-weight: bold;
+        margin-bottom: 2px;
+    }
+    .resume-entry .sub-heading { /* Company / Institution */
+        font-size: 15px;
+        font-style: italic;
+        color: #555;
+        margin-bottom: 3px;
+    }
+    .resume-entry .dates {
+        font-size: 13px;
+        color: #777;
+        margin-bottom: 5px;
+        float: right; /* Align dates to the right */
+    }
+    .resume-entry .description {
+        font-size: 14px;
+        line-height: 1.5;
+        clear: both; /* Clear float */
+        padding-left: 15px; /* Indent description/details */
+    }
+    .resume-entry .description ul { /* Style list if description uses it */
+        margin-top: 5px;
+        padding-left: 20px;
+        list-style-type: disc;
+    }
+    .skills-list {
+        font-size: 14px;
+        line-height: 1.6;
+    }
+     .skills-list span { /* Style skills as inline blocks or list items */
+         display: inline-block;
+         margin-right: 10px;
+         margin-bottom: 5px;
+         /* background-color: #eee; */ /* Optional background */
+         /* padding: 2px 8px; */
+         /* border-radius: 4px; */
+     }
+
+     /* Print-specific styles */
+    @media print {
+        body {
+            background-color: #fff; /* White background for printing */
+            padding-left: 0 !important; /* Remove body padding */
+            margin: 0;
+        }
+        .navbar, .footer, .preview-actions {
+            display: none !important; /* Hide navigation, footer, buttons */
+        }
+        .resume-preview-container {
+            border: none;
+            box-shadow: none;
+            margin: 0;
+            max-width: 100%;
+            padding: 0;
+        }
+         /* Add other print adjustments as needed */
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container mt-4"> {# Simple container for actions #}
+    <div class="d-flex justify-content-between align-items-center mb-3 preview-actions">
+        <h3>Resume Preview</h3>
+        <div>
+            <a href="{% url 'resume_builder' %}" class="btn btn-secondary btn-sm"><i class="fas fa-edit me-1"></i> Back to Builder</a>
+            <button onclick="window.print();" class="btn btn-primary btn-sm"><i class="fas fa-print me-1"></i> Print / Save as PDF</button>
+            {# Add a real PDF download button later if needed #}
+        </div>
+    </div>
+
+    {# --- The Actual Resume Content --- #}
+    <div class="resume-preview-container" id="resumeContent">
+
+        {# --- Header Section --- #}
+        <div class="resume-header">
+            <h1>{{ profile.full_name|default:"[Your Name]" }}</h1>
+            <div class="contact-info">
+                {% if profile.email %}<span><i class="fas fa-envelope fa-fw"></i> {{ profile.email }}</span>{% endif %}
+                {% if profile.phone %}<span><i class="fas fa-phone fa-fw"></i> {{ profile.phone }}</span>{% endif %}
+                 {# Add Address if available in profile model #}
+                 {# {% if profile.city and profile.country %}<span><i class="fas fa-map-marker-alt fa-fw"></i> {{ profile.city }}, {{ profile.country }}</span>{% endif %} #}
+                {% if profile.linkedin_url %}
+                    <span><i class="fab fa-linkedin fa-fw"></i> <a href="{{ profile.linkedin_url }}" target="_blank" rel="noopener noreferrer">{{ profile.linkedin_url|truncatechars:30 }}</a></span>
+                {% endif %}
+            </div>
+        </div>
+
+        {# --- Summary Section --- #}
+        {% if profile.summary %}
+        <div class="resume-section">
+            <h2>Summary</h2>
+            <p class="description">{{ profile.summary|linebreaksbr }}</p>
+        </div>
+        {% endif %}
+
+        {# --- Experience Section --- #}
+        {% if experience %}
+        <div class="resume-section">
+            <h2>Experience</h2>
+            {% for exp in experience %}
+            <div class="resume-entry">
+                 <span class="dates">{{ exp.start_date|date:"M Y" }} - {{ exp.end_date|date:"M Y"|default:"Present" }}</span>
+                 <h3>{{ exp.job_title|default:"[Job Title]" }}</h3>
+                 <div class="sub-heading">{{ exp.company|default:"[Company Name]" }}</div>
+                 <div class="description">
+                     {# Assuming description might contain newlines for bullets #}
+                     {{ exp.description|linebreaksbr }}
+                 </div>
+            </div>
+            {% empty %}
+             {# Optional: Display message if section is empty #}
+             {# <p>No work experience provided.</p> #}
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {# --- Education Section --- #}
+        {% if education %}
+        <div class="resume-section">
+            <h2>Education</h2>
+            {% for edu in education %}
+            <div class="resume-entry">
+                <span class="dates">{{ edu.graduation_date|date:"M Y" }}</span>
+                <h3>{{ edu.degree|default:"[Degree/Qualification]" }}</h3>
+                <div class="sub-heading">{{ edu.institution|default:"[Institution Name]" }}</div>
+                 {% if edu.details %}
+                 <div class="description">
+                    {{ edu.details|linebreaksbr }}
+                 </div>
+                 {% endif %}
+            </div>
+             {% empty %}
+             {# <p>No education details provided.</p> #}
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        {# --- Skills Section --- #}
+        {% if skills %}
+        <div class="resume-section">
+            <h2>Skills</h2>
+            <div class="skills-list">
+                {% for skill in skills %}
+                    <span>{{ skill.name }}</span>{% if not forloop.last %},{% endif %} {# Simple comma-separated list #}
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {# --- Certifications Section --- #}
+        {% if certifications %}
+        <div class="resume-section">
+            <h2>Certifications</h2>
+            <div class="certifications-list">  {# Reuse the same class as Skills #}
+                {% for cert in certifications %}
+                    <span>{{ cert.name }}</span>{% if not forloop.last %},{% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        {# --- Add other sections (Certifications, References) similarly if implemented --- #}
+
+    </div> {# End resume-preview-container #}
+</div> {# End container #}
+
+{% endblock %}
