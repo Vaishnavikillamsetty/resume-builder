@@ -1,253 +1,171 @@
-# resumes/views.py
-from django.shortcuts import render, redirect, get_object_or_404
-from django.forms import inlineformset_factory
-from django.contrib import messages
-from django.db import transaction  # Ensure transaction is imported
-from django.contrib.auth.decorators import login_required # Import login_required
-from django.contrib.auth.models import User
-from django.core.exceptions import ObjectDoesNotExist
 import logging
+import mimetypes
 
-# Import Models
-from .models import UserProfile, Experience, Education, Skill, Certification
-# from .models import Certification, Reference # If added
+from django.contrib import messages
+from django.contrib.auth import login
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import LoginView
+from django.core.cache import cache
+from django.db import connection, transaction
+from django.forms import inlineformset_factory
+from django.http import FileResponse, Http404, JsonResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_GET
 
-# Import Forms
-from .forms import (UserProfileForm, ExperienceForm, EducationForm,
-                    SkillForm, CertificationForm, JobDescriptionForm)
-# from .forms import CertificationForm, ReferenceForm # If added
-
-# Import NLP Utils
-from .nlp_utils import extract_keywords_from_text, find_matching_skills
+from .forms import (CertificationForm, EducationForm, ExperienceForm, JobDescriptionForm,
+                    SignUpForm, SkillForm, UserProfileForm)
+from .models import Certification, Education, Experience, Skill, UserProfile
+from .nlp_utils import compare_with_job
 
 logger = logging.getLogger(__name__)
 
-# --- Landing Page View ---
+MAX_ATTEMPTS = 10
+WAIT_SECONDS = 15 * 60
+
+
+def formset(model, form):
+    return inlineformset_factory(UserProfile, model, form=form, extra=1, max_num=40,
+                                 absolute_max=60, validate_max=True, can_delete=True)
+
+
+SECTIONS = {
+    'experience': formset(Experience, ExperienceForm),
+    'education': formset(Education, EducationForm),
+    'skill': formset(Skill, SkillForm),
+    'certification': formset(Certification, CertificationForm),
+}
+
+
+def too_many(key):
+    return cache.get(key, 0) >= MAX_ATTEMPTS
+
+
+def count_attempt(key):
+    cache.add(key, 0, WAIT_SECONDS)
+    try:
+        cache.incr(key)
+    except ValueError:  # the entry expired between the two lines
+        cache.set(key, 1, WAIT_SECONDS)
+
+
+@require_GET
+def health(request):
+    try:
+        connection.ensure_connection()
+    except Exception:
+        return JsonResponse({'status': 'ok', 'database': 'unavailable'})
+    return JsonResponse({'status': 'ok', 'database': 'ready'})
+
+
+@require_GET
 def landing_view(request):
-    """Renders the public landing page."""
-    # Optional: Redirect logged-in users directly to the builder
-    # if request.user.is_authenticated:
-    #     return redirect('resume_builder')
     return render(request, 'resumes/landing_page.html')
 
 
-# --- Resume Builder View ---
-@login_required # Requires user to be logged in
-@transaction.atomic # Ensures database consistency on save
+class LimitedLoginView(LoginView):
+    """Signs people in, and stops password guessing after ten wrong tries on one account."""
+    redirect_authenticated_user = True
+
+    def key(self):
+        return 'login:' + self.request.POST.get('username', '').strip().lower()[:150].encode().hex()
+
+    def post(self, request, *args, **kwargs):
+        if too_many(self.key()):
+            form = self.get_form_class()(request)
+            messages.error(request, 'Too many wrong passwords. Wait 15 minutes and try again.')
+            return render(request, 'registration/login.html', {'form': form}, status=429)
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        count_attempt(self.key())
+        return super().form_invalid(form)
+
+    def form_valid(self, form):
+        cache.delete(self.key())
+        return super().form_valid(form)
+
+
+def sign_up(request):
+    if request.user.is_authenticated:
+        return redirect('resume_builder')
+    form = SignUpForm(request.POST or None)
+    if request.method == 'POST' and form.is_valid():
+        user = form.save()
+        login(request, user, backend='django.contrib.auth.backends.ModelBackend')
+        return redirect('resume_builder')
+    return render(request, 'registration/signup.html', {'form': form})
+
+
+@login_required
 def profile_edit(request):
-    """
-    Handles displaying the resume builder interface (GET)
-    and processing the submitted form data (POST) for the logged-in user.
-    Redirects to the preview page upon successful save.
-    """
-    # Get or create the profile for the currently logged-in user
-    try:
-        profile, created = UserProfile.objects.get_or_create(user=request.user)
-        if created:
-            logger.info(f"Created UserProfile for user {request.user.username}")
-            # Pre-fill basic info if profile was just created
-            if not profile.email and request.user.email:
-                profile.email = request.user.email
-            if not profile.full_name and request.user.get_full_name():
-                profile.full_name = request.user.get_full_name()
-            profile.save()
-    except Exception as e:
-        logger.error(f"Error getting/creating profile for user {request.user.username}: {e}", exc_info=True)
-        messages.error(request, "An error occurred accessing your profile. Please try again.")
-        return redirect('home') # Redirect to landing page on critical profile error
+    """Shows the builder, and saves every section together or not at all."""
+    profile, _ = UserProfile.objects.get_or_create(user=request.user, defaults={
+        'email': request.user.email, 'full_name': request.user.get_full_name()[:100]})
+    posted = request.method == 'POST'
+    data, files = (request.POST, request.FILES) if posted else (None, None)
+    profile_form = UserProfileForm(data, files, instance=profile, prefix='profile')
+    sections = {name: cls(data, instance=profile, prefix=name) for name, cls in SECTIONS.items()}
 
-    # --- Define Formsets ---
-    # (These create formset classes based on models and forms)
-    ExperienceFormSet = inlineformset_factory(
-        UserProfile, Experience, form=ExperienceForm,
-        extra=1, can_delete=True, fk_name='profile', can_delete_extra=True
-    )
-    EducationFormSet = inlineformset_factory(
-        UserProfile, Education, form=EducationForm,
-        extra=1, can_delete=True, fk_name='profile', can_delete_extra=True
-    )
-    SkillFormSet = inlineformset_factory(
-        UserProfile, Skill, form=SkillForm,
-        extra=1, can_delete=True, fk_name='profile', can_delete_extra=True
-    )
-    CertificationFormSet = inlineformset_factory(
-        UserProfile, Certification, form=CertificationForm, extra=1, can_delete=True, fk_name='profile', can_delete_extra=True
-    )
-    # Define other formsets (e.g., CertificationFormSet) if needed
-
-    # --- Handle POST request (Form Submission) ---
-    if request.method == 'POST':
-        # Bind submitted data and files to forms and formsets
-        profile_form = UserProfileForm(request.POST, request.FILES, instance=profile, prefix='profile')
-        experience_formset = ExperienceFormSet(request.POST, instance=profile, prefix='experience')
-        education_formset = EducationFormSet(request.POST, instance=profile, prefix='education')
-        skill_formset = SkillFormSet(request.POST, instance=profile, prefix='skill')
-        certification_formset = CertificationFormSet(request.POST, instance=profile, prefix='certification')
-        # Bind other formsets...
-
-        # Validate all forms and formsets together
-        # Add other formsets to this check: and certification_formset.is_valid()
-        if (profile_form.is_valid() and experience_formset.is_valid() and
-                education_formset.is_valid() and skill_formset.is_valid() and certification_formset.is_valid() ):
-            try:
-                # --- Save all valid data ---
+    if posted:
+        checks = [profile_form.is_valid(), *[section.is_valid() for section in sections.values()]]
+        if all(checks):
+            with transaction.atomic():
                 profile_form.save()
-                experience_formset.save()
-                education_formset.save()
-                certification_formset.save()
+                for section in sections.values():
+                    section.save()
+            messages.success(request, 'Saved. This is how your resume prints.')
+            return redirect('resume_preview')
+        messages.error(request, 'Nothing was saved yet. Fix the fields marked below.')
 
-                # Custom logic for saving skills (handle deletes and empty names)
-                for form in skill_formset:
-                    if form.cleaned_data and not form.cleaned_data.get('DELETE', False):
-                        if form.cleaned_data.get('name'): # Only save if name is provided
-                            form.save()
-                    elif form.cleaned_data.get('DELETE', False) and form.instance.pk:
-                        form.instance.delete() # Delete if marked and exists
-
-                # Save other formsets...
-                # certification_formset.save()
-                for form in certification_formset:
-                    if form.cleaned_data and not form.cleaned_data.get('DELETE', False):
-                        if form.cleaned_data.get('name'): # Only save if name is provided
-                            form.save()
-                    elif form.cleaned_data.get('DELETE', False) and form.instance.pk:
-                        form.instance.delete() # Delete if marked and exists
-
-                messages.success(request, 'Profile updated successfully!')
-                logger.info(f"Profile updated for user {request.user.username}")
-
-                # ***** REDIRECT TO PREVIEW PAGE ON SUCCESS *****
-                return redirect('resume_preview')
-                # ************************************************
-
-            except Exception as e:
-                 # Catch any error during the actual save operations
-                 messages.error(request, f'An error occurred while saving your changes: {e}')
-                 logger.error(f"Error during save for {request.user.username}: {e}", exc_info=True)
-                 # Fall through to re-render the form with errors below
-
-        else:
-             # --- Validation failed ---
-             logger.warning(f"Form validation failed for user {request.user.username}")
-             # Log specific errors if needed (helps debugging)
-             # logger.warning(f"Profile form errors: {profile_form.errors.as_json()}")
-             # logger.warning(f"Experience formset errors: {experience_formset.errors} {experience_formset.non_form_errors()}")
-             # logger.warning(f"Education formset errors: {education_formset.errors} {education_formset.non_form_errors()}")
-             # logger.warning(f"Skill formset errors: {skill_formset.errors} {skill_formset.non_form_errors()}")
-             messages.error(request, 'Please correct the errors highlighted below.')
-             # The invalid forms (profile_form, experience_formset, etc.)
-             # are already populated with errors and submitted data.
-             # They will be passed to the template context below.
-
-    # --- Handle GET request (Initial Page Load) ---
-    else:
-        # Initialize forms and formsets with data from the user's profile
-        profile_form = UserProfileForm(instance=profile, prefix='profile')
-        experience_formset = ExperienceFormSet(instance=profile, prefix='experience')
-        education_formset = EducationFormSet(instance=profile, prefix='education')
-        skill_formset = SkillFormSet(instance=profile, prefix='skill')
-        certification_formset=CertificationFormSet(instance=profile, prefix='certification')
-        # Initialize other formsets...
-
-    # --- Prepare Context for Template (GET or failed POST) ---
-    context = {
-        'profile_form': profile_form,
-        'experience_formset': experience_formset,
-        'education_formset': education_formset,
-        'skill_formset': skill_formset,
-        'certification_formset':certification_formset,
-        # Add other formsets...
-        'profile': profile # Pass profile object for accessing attributes in template
-    }
-    # Render the main builder page template
-    return render(request, 'resumes/builder_page.html', context)
+    return render(request, 'resumes/builder_page.html',
+                  {'profile_form': profile_form, **{f'{name}_formset': section for name, section in sections.items()}},
+                  status=422 if posted else 200)
 
 
-# --- Resume Preview View ---
-@login_required # Requires user to be logged in
+@login_required
+@require_GET
 def resume_preview(request):
-    """
-    Displays the saved resume data for the logged-in user in a formatted layout.
-    """
+    profile = UserProfile.objects.filter(user=request.user).first()
+    if profile is None:
+        messages.warning(request, 'Write your resume first, then preview it.')
+        return redirect('resume_builder')
+    return render(request, 'resumes/resume_preview.html', {
+        'profile': profile,
+        'experience': profile.experience.order_by('-start_date'),
+        'education': profile.education.order_by('-graduation_date'),
+        'skills': profile.skills.all(),
+        'certifications': profile.certifications.all(),
+    })
+
+
+@login_required
+@require_GET
+def profile_photo(request):
+    """Sends people their own photo only. Nobody else can open it."""
+    profile = UserProfile.objects.filter(user=request.user).first()
+    if not profile or not profile.profile_pic:
+        raise Http404
     try:
-        # Get the profile and related data for the logged-in user
-        profile = UserProfile.objects.get(user=request.user)
-        # Fetch related objects, ordering them as desired for the resume
-        experience = profile.experience.order_by('-start_date')
-        education = profile.education.order_by('-graduation_date')
-        skills = profile.skills.order_by('name')
-        certifications=profile.certifications.order_by('name')
-        # Fetch other related data (Certifications, References) if implemented
-
-        context = {
-            'profile': profile,
-            'experience': experience,
-            'education': education,
-            'skills': skills,
-            'certifications':certifications,
-            # Add other data (certifications, references) to context if needed
-        }
-        # Render the specific preview template
-        return render(request, 'resumes/resume_preview.html', context)
-
-    except UserProfile.DoesNotExist:
-        # Handle case where user somehow doesn't have a profile yet
-        messages.warning(request, "Please complete your profile before previewing.")
-        return redirect('resume_builder') # Redirect to builder page
-    except Exception as e:
-        # Catch any other unexpected errors during data fetching
-        logger.error(f"Error generating preview for user {request.user.username}: {e}", exc_info=True)
-        messages.error(request, "An error occurred while generating the resume preview.")
-        return redirect('resume_builder') # Redirect back to builder
+        photo = profile.profile_pic.open('rb')
+    except FileNotFoundError:
+        raise Http404
+    response = FileResponse(photo, content_type=mimetypes.guess_type(profile.profile_pic.name)[0] or 'image/jpeg')
+    response['Cache-Control'] = 'private, max-age=300'
+    return response
 
 
-# --- Job Description Analysis View ---
-@login_required # Requires user to be logged in
+@login_required
 def analyze_job_description(request):
-    """
-    Analyzes a pasted job description against the logged-in user's skills.
-    """
-    try:
-        profile = UserProfile.objects.get(user=request.user)
-    except UserProfile.DoesNotExist:
-        messages.warning(request, "Please complete your profile before analyzing jobs.")
+    profile = UserProfile.objects.filter(user=request.user).first()
+    if profile is None:
+        messages.warning(request, 'Write your resume first, then check it against a job.')
         return redirect('resume_builder')
-    except Exception as e:
-        logger.error(f"Error getting profile for analyze_job for user {request.user.username}: {e}", exc_info=True)
-        messages.error(request, "An error occurred accessing your profile.")
-        return redirect('resume_builder')
-
-    job_keywords = []
-    matching_skills = []
-    missing_skills = []
-    matching_certifications = []
-    missing_certifications = []
-    form = JobDescriptionForm() # Initialize for GET
-
-    if request.method == 'POST':
-        form = JobDescriptionForm(request.POST)
-        if form.is_valid():
-            job_desc_text = form.cleaned_data['job_description']
-            logger.info(f"Analyzing job description for user {request.user.username}")
-
-            job_keywords = extract_keywords_from_text(job_desc_text)
-            user_skills = profile.skills.all()
-            matching_skills, missing_skills = find_matching_skills(job_keywords, user_skills)
-
-            user_certifications = profile.certifications.all()
-            matching_certifications, missing_certifications = find_matching_skills(job_keywords, user_certifications)
-
-            messages.success(request, f"Analysis complete. Found {len(job_keywords)} potential keywords.")
-        else:
-            messages.error(request, "There was an error with the form submission.")
-
-    context = {
-        'form': form,
-        'job_keywords': job_keywords,
-        'matching_skills': matching_skills,
-        'missing_skills': missing_skills,
-        'matching_certifications': matching_certifications,
-        'missing_certifications': missing_certifications,
-    }
-    # Ensure template exists: templates/resumes/analyze_job.html
-    return render(request, 'resumes/analyze_job.html', context)
+    form = JobDescriptionForm(request.POST or None)
+    result = None
+    if request.method == 'POST' and form.is_valid():
+        own = [*profile.skills.values_list('name', flat=True), *profile.certifications.values_list('name', flat=True)]
+        elsewhere = ' '.join([profile.summary, *profile.experience.values_list('description', flat=True),
+                              *profile.experience.values_list('job_title', flat=True),
+                              *profile.education.values_list('details', flat=True)])
+        result = compare_with_job(form.cleaned_data['job_description'], own, elsewhere)
+    return render(request, 'resumes/analyze_job.html', {'form': form, 'result': result})

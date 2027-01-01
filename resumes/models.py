@@ -9,16 +9,12 @@ class UserProfile(models.Model):
     phone = models.CharField(max_length=20, blank=True)
     linkedin_url = models.URLField(blank=True)
     summary = models.TextField(blank=True)
-    # --- ADD THIS FIELD ---
-    # Stores profile picture. 'profile_pics/' is the subdirectory within MEDIA_ROOT
-    # null=True, blank=True allows the field to be optional
     profile_pic = models.ImageField(upload_to='profile_pics/', null=True, blank=True)
-    # ----------------------
 
     def __str__(self):
         return self.user.username
 
-# --- Keep Experience, Education, Skill models as they were ---
+
 class Experience(models.Model):
     profile = models.ForeignKey(UserProfile, related_name='experience', on_delete=models.CASCADE)
     job_title = models.CharField(max_length=100)
@@ -26,6 +22,10 @@ class Experience(models.Model):
     start_date = models.DateField()
     end_date = models.DateField(null=True, blank=True)
     description = models.TextField(help_text="Use bullet points, one per line.")
+
+    def lines(self):
+        """The description as a list, without any bullet marks typed by hand."""
+        return [line for line in (text.strip().lstrip('•*-').strip() for text in self.description.splitlines()) if line]
 
     def __str__(self):
         return f"{self.job_title} at {self.company}"
@@ -49,10 +49,7 @@ class Skill(models.Model):
 
 class Certification(models.Model):
     profile = models.ForeignKey(UserProfile, related_name='certifications', on_delete=models.CASCADE)
-    name = models.CharField(max_length=255)  # Exactly like Skill model
+    name = models.CharField(max_length=255)
 
     def __str__(self):
-        return self.name         
-
-
-        
+        return self.name

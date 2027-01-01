@@ -1,64 +1,98 @@
-# resumes/forms.py
 from django import forms
-from .models import UserProfile, Experience, Education, Skill, Certification
+from django.contrib.auth.forms import UserCreationForm
+from django.contrib.auth.models import User
+
+from .models import Certification, Education, Experience, Skill, UserProfile
+
+MAX_PHOTO_BYTES = 2 * 1024 * 1024
+DATE = {'type': 'date'}
+
+
+class SignUpForm(UserCreationForm):
+    class Meta(UserCreationForm.Meta):
+        model = User
+        fields = ('username',)
+
+    def clean_username(self):
+        username = super().clean_username() if hasattr(super(), 'clean_username') else self.cleaned_data['username']
+        if username and User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError('That username is taken.')
+        return username
+
 
 class UserProfileForm(forms.ModelForm):
     class Meta:
         model = UserProfile
-        # Include 'profile_pic' or make sure it's NOT in exclude
         fields = ['full_name', 'email', 'phone', 'linkedin_url', 'summary', 'profile_pic']
-        # exclude = ('user',) # Alternatively, use fields to explicitly include profile_pic
         widgets = {
-            'summary': forms.Textarea(attrs={'rows': 4}),
-            # Optional: Use ClearableFileInput for better image handling
-            'profile_pic': forms.ClearableFileInput(attrs={'accept': 'image/*'}),
+            'summary': forms.Textarea(attrs={'rows': 4, 'maxlength': 1200}),
+            'profile_pic': forms.ClearableFileInput(attrs={'accept': 'image/png,image/jpeg,image/webp'}),
         }
+        labels = {'linkedin_url': 'LinkedIn address', 'profile_pic': 'Photo (optional)'}
 
-# --- Keep ExperienceForm, EducationForm, SkillForm, JobDescriptionForm as they were ---
+    def clean_linkedin_url(self):
+        url = self.cleaned_data['linkedin_url']
+        if url and not url.lower().startswith(('http://', 'https://')):
+            raise forms.ValidationError('Start the address with https://')
+        return url
+
+    def clean_profile_pic(self):
+        photo = self.cleaned_data.get('profile_pic')
+        if photo and 'profile_pic' in self.changed_data:
+            if photo.size > MAX_PHOTO_BYTES:
+                raise forms.ValidationError('Choose a photo smaller than 2 MB.')
+            if getattr(getattr(photo, 'image', None), 'format', None) not in ('JPEG', 'PNG', 'WEBP'):
+                raise forms.ValidationError('Choose a JPG, PNG or WebP photo.')
+        return photo
+
+
 class ExperienceForm(forms.ModelForm):
     class Meta:
         model = Experience
         exclude = ('profile',)
         widgets = {
-            'start_date': forms.DateInput(attrs={'type': 'date', 'class':'form-control'}),
-            'end_date': forms.DateInput(attrs={'type': 'date', 'class':'form-control'}),
-            'description': forms.Textarea(attrs={'rows': 4, 'class':'form-control'}),
-            'job_title': forms.TextInput(attrs={'class':'form-control'}),
-            'company': forms.TextInput(attrs={'class':'form-control'}),
+            'start_date': forms.DateInput(attrs=DATE, format='%Y-%m-%d'),
+            'end_date': forms.DateInput(attrs=DATE, format='%Y-%m-%d'),
+            'description': forms.Textarea(attrs={'rows': 4, 'maxlength': 3000, 'placeholder': 'One result per line'}),
         }
-        labels = { 'job_title': 'Job Title', 'start_date': 'Start Date', 'end_date': 'End Date (leave blank if current)', }
+        labels = {'job_title': 'Job title', 'start_date': 'Start date', 'end_date': 'End date (empty if you work there now)',
+                  'description': 'What you did'}
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get('start_date'), data.get('end_date')
+        if start and end and end < start:
+            self.add_error('end_date', 'The end date is before the start date.')
+        return data
+
 
 class EducationForm(forms.ModelForm):
     class Meta:
         model = Education
         exclude = ('profile',)
         widgets = {
-            'graduation_date': forms.DateInput(attrs={'type': 'date', 'class':'form-control'}),
-            'details': forms.Textarea(attrs={'rows': 3, 'class':'form-control'}),
-            'degree': forms.TextInput(attrs={'class':'form-control'}),
-            'institution': forms.TextInput(attrs={'class':'form-control'}),
+            'graduation_date': forms.DateInput(attrs=DATE, format='%Y-%m-%d'),
+            'details': forms.Textarea(attrs={'rows': 2, 'maxlength': 1500}),
         }
-        labels = { 'graduation_date': 'Graduation Date', 'institution': 'Institution/University', 'details': 'Details (e.g., GPA, Honors, relevant coursework)' }
+        labels = {'graduation_date': 'Graduation date', 'institution': 'School or university',
+                  'details': 'Details, such as grades or courses'}
+
 
 class SkillForm(forms.ModelForm):
-     class Meta:
+    class Meta:
         model = Skill
         fields = ('name',)
-        widgets = { 'name': forms.TextInput(attrs={'class': 'form-control form-control-sm skill-input', 'placeholder': 'Skill Name'}), }
-        labels = { 'name': '', }
+        labels = {'name': 'Skill'}
+
 
 class CertificationForm(forms.ModelForm):
-     class Meta:
+    class Meta:
         model = Certification
         fields = ('name',)
-        widgets = { 'name': forms.TextInput(attrs={'class': 'form-control form-control-sm certification-input', 'placeholder': 'certification Name'}), }
-        labels = { 'name': '', }        
+        labels = {'name': 'Certificate'}
+
 
 class JobDescriptionForm(forms.Form):
     job_description = forms.CharField(
-        widget=forms.Textarea(attrs={'rows': 10, 'placeholder': 'Paste job description here...', 'class':'form-control'}),
-        required=True,
-        label="Job Description Text"
-    )
-
-    
+        label='Job description', max_length=20000,
+        widget=forms.Textarea(attrs={'rows': 12, 'placeholder': 'Paste the whole advert here'}))

@@ -1,0 +1,20 @@
+# Render reads this file to host the site: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: resume-press
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python -m spacy download en_core_web_sm && python manage.py collectstatic --noinput
+    startCommand: python manage.py migrate --noinput && gunicorn resume_builder_project.wsgi --workers 1 --threads 4 --bind 0.0.0.0:$PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: DJANGO_ALLOWED_HOSTS
+        value: .onrender.com
+      - key: DJANGO_CSRF_TRUSTED_ORIGINS
+        value: https://*.onrender.com
+      - key: DATABASE_URL
+        sync: false

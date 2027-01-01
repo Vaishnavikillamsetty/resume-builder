@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}Create an account · Resume Press{% endblock %}
+{% block content %}
+<div class="gate"><div><h1>Start a fresh sheet.</h1><p>Your account keeps your resume, and only you can open it. No email is needed, so keep your password somewhere safe.</p></div>
+<form class="slip" method="post">{% csrf_token %}
+{% for field in form %}{% include 'resumes/partials/field.html' %}{% if field.name == 'password1' %}<p class="help">At least 8 characters, not only numbers, and not a common password.</p>{% endif %}{% endfor %}
+<p><button class="btn">Create my account</button></p><p>Already have one? <a href="{% url 'login' %}">Sign in</a></p></form></div>
+{% endblock %}

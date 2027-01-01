@@ -1,146 +1,19 @@
 {% extends 'base.html' %}
-{% load static %}
-
-{% block title %}Welcome - AI Resume Builder{% endblock %}
-
-{% block extra_head %}
-  {# Paste the styles for the landing page sections here #}
-  <style>
-    /* General Styles */
-    #hero h1 { padding-top: 40px; text-align: center; font-size: 50px; }
-    #hero h2 { text-align: center; font-size: 23px; font-weight: 350; margin-bottom: 1rem; }
-    #hero p { text-align: center; font-weight: 300; width: 70%; margin: 0 auto 1.5rem auto; font-size: 18px; line-height: 1.6; }
-    .btn-c { display: flex; justify-content: center; margin-top: 20px; gap: 15px; }
-    .btn.get { padding: 10px 16px; border: none; color: white; background-color: rgba(255, 87, 51, 1); font-weight: bold; font-size: 15px; border-radius: 20px; cursor: pointer; text-decoration: none; display: inline-block; }
-    .btn.get:hover { background-color: #e14a2b; }
-
-    /* Features Section */
-    section { padding: 60px 0; }
-    #features { background-color: #ffffff; }
-    #contact { background-color: #f8f9fa; } /* Light background for contact */
-
-    .feature-card { border: 1px solid #eee; border-radius: 15px; transition: transform 0.3s ease, box-shadow 0.3s ease; height: 100%; background-color: #ffffff; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05); }
-    .feature-card:hover { transform: translateY(-10px); box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1); }
-    .feature-icon { font-size: 2.5rem; margin-bottom: 1rem; color: #ff5733; }
-
-    /* Contact Section */
-    #contact h2, #contact h3 { color: #333; }
-    #contact p { font-size: 1rem; color: #6c757d; }
-    #contact .form-section { background-color: #fff; padding: 30px; border-radius: 15px; border: 1px solid #eee; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05); }
-    #contact button.btn-primary { background-color: #ff5733; border-color: #ff5733; font-weight: bold; padding: 10px 24px; border-radius: 25px; transition: background-color 0.3s ease; }
-    #contact button.btn-primary:hover { background-color: #e14a2b; border-color: #e14a2b; }
-    #contact i.me-2 { color: #ff5733; width: 1.5em; }
-    .lead { font-size: 1.1rem; color: #6c757d; }
-  </style>
-{% endblock %}
-
+{% block title %}Resume Press: write it, check it, print it{% endblock %}
 {% block content %}
-{# Hero Section - Use a container #}
-<section id="hero" class="bg-light py-5">
-    <div class="container text-center">
-        <h1>Welcome to Resume Building</h1>
-        <h2>Build your professional resume effortlessly in simple steps</h2>
-        <p>
-          "Writing a resume can feel like a challenge, but we’re here to make it easy!
-          Our resume builder takes the guesswork out of resume creation, providing you
-          with a structured format that highlights your skills and experience. Just
-          follow a few simple steps, choose a design that fits your personality, and
-          you’re ready to impress recruiters. It’s never been easier to put your best
-          foot forward!"
-        </p>
-        <div class="btn-c">
-          {# Link to LOGIN page if not authenticated #}
-          <a class="btn get" href="{% url 'login' %}">GET STARTED / LOGIN</a>
-        </div>
-    </div>
+<section class="hero">
+  <div><h1 class="over"><span data-t="Put your">Put your</span><span data-t="work in">work in</span><span data-t="print.">print.</span></h1>
+  <p>Fill in a few boxes and watch your resume set itself on the page. Then check it against a real job advert and print it.</p>
+  <div class="acts">{% if user.is_authenticated %}<a class="btn" href="{% url 'resume_builder' %}">Open my resume</a>{% else %}<a class="btn" href="{% url 'signup' %}">Write my resume</a><a class="btn line" href="{% url 'login' %}">Sign in</a>{% endif %}</div></div>
+  <div class="press" role="img" aria-label="A printing press feeding out resumes">
+    <svg class="machine" viewBox="0 0 560 260"><path d="M30 232V70h60V26h380v44h60v162z" fill="#151515"/><path d="M90 70h380v40H90z" fill="#333a3f"/>
+      <g class="roller"><circle cx="196" cy="128" r="58" fill="#1ab0ee"/><path d="M196 70v116M138 128h116" stroke="#151515" stroke-width="7"/><circle cx="196" cy="128" r="14" fill="#fff"/></g>
+      <g class="roller back"><circle cx="364" cy="128" r="58" fill="#ff2b8f"/><path d="M364 70v116M306 128h116" stroke="#151515" stroke-width="7"/><circle cx="364" cy="128" r="14" fill="#fff"/></g>
+      <path d="M60 204h440v20H60z" fill="#dfe3e6"/><circle cx="500" cy="160" r="9" fill="#ff2b8f"/><circle cx="500" cy="130" r="9" fill="#1ab0ee"/></svg>
+    <div class="feed"><i><b class="n"></b><b class="s"></b><b class="m"></b><b></b><b></b><b class="s"></b><b class="c"></b><b></b><b class="s"></b><b></b><b class="m"></b><b class="s"></b></i><i><b class="n"></b><b class="s"></b><b class="m"></b><b></b><b></b><b class="s"></b><b class="c"></b><b></b><b class="s"></b><b></b><b class="m"></b><b class="s"></b></i></div>
+  </div>
 </section>
-
-{# Features Section - Use a container #}
-<section id="features" class="py-5">
-    <div class="container">
-        <div class="text-center mb-5">
-            <h2 class="fw-bold">Powerful Features</h2>
-            <p class="lead">
-            Our AI resume builder helps you create resumes that get interviews
-            </p>
-        </div>
-        <div class="row justify-content-center">
-            <div class="col-md-6 col-lg-4 mb-4"> {# Adjusted columns for responsiveness #}
-                <div class="card feature-card p-4 h-100"> {# Added h-100 for equal height #}
-                    <div class="text-center">
-                    <i class="fas fa-magic feature-icon"></i>
-                    <h4>AI-Powered Suggestions</h4>
-                    <p>
-                        Get intelligent recommendations for skills, keywords, and
-                        phrasing based on your target job.
-                    </p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6 col-lg-4 mb-4">
-                <div class="card feature-card p-4 h-100">
-                    <div class="text-center">
-                    <i class="fas fa-search feature-icon"></i>
-                    <h4>ATS Optimization</h4>
-                    <p>
-                        Ensure your resume passes through Applicant Tracking Systems
-                        with proper formatting and keywords.
-                    </p>
-                    </div>
-                </div>
-            </div>
-            <div class="col-md-6 col-lg-4 mb-4">
-                <div class="card feature-card p-4 h-100">
-                    <div class="text-center">
-                    <i class="fas fa-file-alt feature-icon"></i>
-                    <h4>Multiple Templates</h4>
-                    <p>
-                        Choose from professionally designed templates tailored to
-                        different industries and experience levels.
-                    </p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
-
-{# Contact Us Section - Use a container #}
-<section id="contact" class="py-5">
-    <div class="container">
-        <div class="text-center mb-5">
-            <h2 class="fw-bold">Contact Us</h2>
-            <p class="lead">Have questions or need support? Get in touch!</p>
-        </div>
-        <div class="row">
-            <div class="col-lg-5 mb-4 mb-lg-0">
-                <h3 class="mb-4">Get in Touch</h3>
-                <div class="d-flex mb-3">
-                    <i class="fas fa-envelope me-2 fa-fw mt-1"></i>
-                    <div><h5 class="mb-0">Email</h5><p class="mb-0">support@airesumebuilder.com</p></div>
-                </div>
-                <div class="d-flex mb-3">
-                    <i class="fas fa-phone me-2 fa-fw mt-1"></i>
-                    <div><h5 class="mb-0">Phone</h5><p class="mb-0">+1 (555) 123-4567</p></div>
-                </div>
-                <div class="d-flex mb-3">
-                    <i class="fas fa-map-marker-alt me-2 fa-fw mt-1"></i>
-                    <div><h5 class="mb-0">Address</h5><p class="mb-0">123 AI Street, Tech City, TC 10101</p></div>
-                </div>
-            </div>
-            <div class="col-lg-7">
-                <div class="form-section">
-                    <h3 class="mb-4">Send Us a Message</h3>
-                    <form action="#" method="POST"> {# Static form #}
-                        <div class="mb-3"><input type="text" class="form-control" placeholder="Your Name" required></div>
-                        <div class="mb-3"><input type="email" class="form-control" placeholder="Your Email" required></div>
-                        <div class="mb-3"><input type="text" class="form-control" placeholder="Subject"></div>
-                        <div class="mb-3"><textarea class="form-control" rows="4" placeholder="Your Message" required></textarea></div>
-                        <button type="submit" class="btn btn-primary">Send Message</button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-</section>
+<section class="plates"><h2>Three passes through the press</h2>
+  <ol class="rings" id="rings"><li><h3>Write</h3><p>The page beside the form changes with every word you type.</p></li><li><h3>Check</h3><p>Paste a job advert and see which skills it wants that you have not listed.</p></li><li><h3>Print</h3><p>One clean page. Print it or save it as a PDF from your browser.</p></li></ol></section>
 {% endblock %}
+{% block scripts %}<script>new IntersectionObserver((e, o) => e.forEach(x => { if (x.isIntersecting) { x.target.classList.add('in'); o.disconnect(); } }), { threshold: .25 }).observe(document.getElementById('rings'));</script>{% endblock %}

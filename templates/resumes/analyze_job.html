@@ -1,81 +1,14 @@
 {% extends 'base.html' %}
-
-{% block title %}Analyze Job Description{% endblock %}
-
+{% block title %}Job check · Resume Press{% endblock %}
 {% block content %}
-<h2>Analyze Job Description & Suggest Skills</h2>
-
-<form method="post">
-    {% csrf_token %}
-    {{ form.as_p }}
-    <button type="submit" class="btn btn-primary">Analyze</button>
-</form>
-
-{% if job_keywords %}
-<hr>
-<div class="row mt-4">
-    <div class="col-md-6">
-        <h3>Keywords Found in Job Description</h3>
-        <ul class="list-group">
-            {% for keyword in job_keywords %}
-                <li class="list-group-item">{{ keyword }}</li>
-            {% endfor %}
-        </ul>
-    </div>
-    <div class="col-md-6">
-        <h3>Your Matching Skills</h3>
-        {% if matching_skills %}
-            <ul class="list-group">
-                {% for skill in matching_skills %}
-                    <li class="list-group-item list-group-item-success">{{ skill }}</li>
-                {% endfor %}
-            </ul>
-        {% else %}
-            <p class="text-muted">None of your listed skills seem to match the main keywords.</p>
-        {% endif %}
-
-        <h3 class="mt-3">Your Matching Certifications</h3>
-        {% if matching_certifications %}
-            <ul class="list-group">
-                {% for cert in matching_certifications %}
-                    <li class="list-group-item list-group-item-success">
-                        <i class="fas fa-certificate me-2"></i>{{ cert }}
-                    </li>
-                {% endfor %}
-            </ul>
-        {% else %}
-            <p class="text-muted">None of your certifications match the main keywords.</p>
-        {% endif %}
-
-        <h3 class="mt-3">Suggested Skills to Add</h3>
-        {% if missing_skills %}
-            <ul class="list-group">
-                {% for skill in missing_skills %}
-                    <li class="list-group-item list-group-item-warning">{{ skill }} (Consider adding if relevant)</li>
-                {% endfor %}
-            </ul>
-        {% else %}
-            <p class="text-success">Looks like your skills cover the main keywords found!</p>
-        {% endif %}
-
-        <h3 class="mt-3">Suggested Certifications</h3>
-        {% if missing_certifications %}
-            <ul class="list-group">
-                {% for cert in missing_certifications %}
-                    <li class="list-group-item list-group-item-info">
-                        <i class="fas fa-certificate me-2"></i>{{ cert }} (Could strengthen your profile)
-                    </li>
-                {% endfor %}
-            </ul>
-        {% else %}
-            <p class="text-success">Your certifications align well with this job!</p>
-        {% endif %}
-
-        <p class="mt-3">
-            <a href="{% url 'profile_edit' %}" class="btn btn-sm btn-secondary">Edit Your Profile</a>
-        </p>
-    </div>
-</div>
-{% endif %}
-
+<div class="check">
+<form method="post"><h1>Does it fit the job?</h1><p>Paste an advert. The check finds the skills it names and compares them with your saved resume.</p>{% csrf_token %}{% include 'resumes/partials/field.html' with field=form.job_description %}<p><button class="btn">Check the advert</button></p></form>
+<div aria-live="polite">{% if result and result.total %}
+<div class="ink"><div class="tank" aria-hidden="true"><i style="--p:{{ result.percent }}"></i></div><div><strong>{{ result.percent }}%</strong><p>{{ result.have|length }} of the {{ result.total }} skills this advert names {{ result.have|length|pluralize:"is,are" }} in your skills list.</p></div></div>
+{% if result.have %}<div class="found yes"><h2>In your skills list</h2><p>The advert asks for these, and you list them.</p><ul>{% for item in result.have %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+{% if result.mentioned %}<div class="found "><h2>Only in your text</h2><p>You mention these, but not in your skills list. Add them there.</p><ul>{% for item in result.mentioned %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+{% if result.missing %}<div class="found no"><h2>Not in your resume</h2><p>Add the ones you really know. Leave out the rest.</p><ul>{% for item in result.missing %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+{% if result.others %}<div class="found "><h2>The advert also repeats</h2><p>Useful words for your summary, if they are true for you.</p><ul>{% for item in result.others %}<li>{{ item }}</li>{% endfor %}</ul></div>{% endif %}
+{% elif result %}<div class="sample"><h2>No skills found</h2><p>This text does not name any skill the check knows. Paste the part of the advert that lists requirements.</p></div>
+{% else %}<div class="sample"><h2>What you will see</h2><p>The skills you already list, the ones you only mention, and the ones that are missing. Your resume and the advert are compared on this server and are not sent to any AI company.</p></div>{% endif %}</div></div>
 {% endblock %}
