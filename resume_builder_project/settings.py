@@ -10,7 +10,11 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/3.2/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -19,13 +23,25 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/3.2/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-fh&g%m(%e8-@@^^#2bpa1gc59zj-f@zrd$cu-hp8az=4svu%#r'
+load_dotenv(BASE_DIR / '.env')
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
-ALLOWED_HOSTS = []
+def env_list(name):
+    """Reads a comma-separated environment variable."""
+    return [value.strip() for value in os.environ.get(name, '').split(',') if value.strip()]
+
+
+# Set DJANGO_DEBUG=true only on your own computer.
+DEBUG = os.environ.get('DJANGO_DEBUG', 'false').lower() == 'true'
+
+SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
+if not SECRET_KEY:
+    if not DEBUG:
+        raise ImproperlyConfigured('Set DJANGO_SECRET_KEY (see .env.example).')
+    SECRET_KEY = 'only-for-local-development'
+
+ALLOWED_HOSTS = env_list('DJANGO_ALLOWED_HOSTS')
+CSRF_TRUSTED_ORIGINS = env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
 
 # Application definition
@@ -115,14 +131,6 @@ USE_L10N = True
 USE_TZ = True
 
 
-# resume_builder_project/settings.py
-import os # Make sure os is imported at the top
-from pathlib import Path # Make sure Path is imported
-
-# ... other settings ...
-BASE_DIR = Path(__file__).resolve().parent.parent
-# ...
-
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.0/howto/static-files/
 STATIC_URL = 'static/'
@@ -131,8 +139,6 @@ STATIC_URL = 'static/'
 # --- Media Files (User Uploads) ---
 # URL to access media files in the browser
 MEDIA_URL = '/media/'
-MEDIA_ROOT = os.path.join(BASE_DIR, 'media')
-
 # Absolute filesystem path to the directory where user uploads will be stored
 MEDIA_ROOT = BASE_DIR / 'media' # Creates a 'media' folder in your project root
 # ---------------------------------
