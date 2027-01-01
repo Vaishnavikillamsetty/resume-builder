@@ -60,17 +60,23 @@ This project focuses on improving resume quality, saving time, and making resume
    pip install -r requirements.txt
    ```
 
-4. Run database migrations:
+4. Create your settings file, and install the language model:
+   ```bash
+   cp .env.example .env
+   python -m spacy download en_core_web_sm
+   ```
+
+5. Run database migrations:
    ```bash
    python manage.py migrate
    ```
 
-5. Start the development server:
+6. Start the development server:
    ```bash
    python manage.py runserver
    ```
 
-6. Open in browser:
+7. Open in browser:
    ```
    http://127.0.0.1:8000/
    ```
